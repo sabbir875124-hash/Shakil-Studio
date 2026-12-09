@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>অ্যাপ ডাউনলোড</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .app { margin-top: 44px; }
+    .app:first-of-type { margin-top: 10px; }
+    .sep { height: 1px; background: var(--line); margin: 44px 0 0; }
+    .banner.empty { aspect-ratio: 16 / 5; }
+    .empty-all { text-align: center; padding: 50px 10px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- উপরে বামে তিন ডট -->
+    <div class="topbar">
+      <button class="dots" id="dotsBtn" aria-label="মেনু">⋮</button>
+      <div class="menu" id="menu">
+        <button id="adminBtn">🔐 অ্যাডমিন লগইন</button>
+      </div>
+    </div>
+
+    <div id="apps"></div>
+
+    <div class="card">
+      <h2>ইনস্টল করার নিয়ম</h2>
+      <ul class="feat">
+        <li>ডাউনলোড বাটনে ক্লিক করে APK ফাইল ডাউনলোড করুন।</li>
+        <li>ফোনের সেটিংসে "Unknown sources / অজানা উৎস থেকে ইনস্টল" অনুমতি দিন।</li>
+        <li>ডাউনলোড হওয়া ফাইলে ট্যাপ করে ইনস্টল করুন।</li>
+      </ul>
+    </div>
+
+    <footer id="footer"></footer>
+  </div>
+
+  <!-- অ্যাডমিন লগইন মোডাল -->
+  <div class="modal" id="modal">
+    <div class="box">
+      <h3>🔐 অ্যাডমিন লগইন</h3>
+      <input type="password" id="pw" placeholder="পাসওয়ার্ড দিন" autocomplete="current-password" />
+      <div class="err" id="err"></div>
+      <div class="row">
+        <button class="btn" id="loginBtn">লগইন</button>
+        <button class="btn ghost" id="cancelBtn">বাতিল</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // মেনু
+    $('dotsBtn').onclick = (e) => { e.stopPropagation(); $('menu').classList.toggle('open'); };
+    document.addEventListener('click', () => $('menu').classList.remove('open'));
+    $('adminBtn').onclick = () => { $('modal').classList.add('open'); $('pw').focus(); };
+    $('cancelBtn').onclick = () => { $('modal').classList.remove('open'); $('err').textContent = ''; };
+    $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') login(); });
+    $('loginBtn').onclick = login;
+
+    async function login() {
+      $('err').textContent = '';
+      $('loginBtn').disabled = true;
+      try {
+        const r = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: $('pw').value }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'ব্যর্থ');
+        sessionStorage.setItem('adminToken', d.token);
+        location.href = '/admin.html';
+      } catch (e) {
+        $('err').textContent = e.message;
+      }
+      $('loginBtn').disabled = false;
+    }
+
+    // পুরোনো একক-অ্যাপ ফরম্যাটও সাপোর্ট করবে
+    function normalize(c) {
+      if (c && Array.isArray(c.apps)) return c.apps;
+      if (c && (c.name || c.apkUrl)) return [{ id: 'app1', ...c }];
+      return [];
+    }
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text != null) e.textContent = text;
+      return e;
+    }
+
+    function renderApp(a) {
+      const box = el('section', 'app');
+
+      const banner = el('div', 'banner');
+      if (a.bannerUrl) {
+        const img = el('img'); img.src = a.bannerUrl; img.alt = 'banner'; banner.appendChild(img);
+      } else banner.classList.add('empty');
+      box.appendChild(banner);
+
+      const head = el('div', 'head');
+      const logo = el('div', 'logo');
+      if (a.logoUrl) {
+        const img = el('img'); img.src = a.logoUrl; img.alt = 'logo';
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover';
+        logo.appendChild(img);
+      } else logo.textContent = '📱';
+      head.appendChild(logo);
+      const t = el('div');
+      t.appendChild(el('h1', null, a.name || 'অ্যাপ'));
+      if (a.tagline) t.appendChild(el('p', null, a.tagline));
+      head.appendChild(t);
+      box.appendChild(head);
+
+      const meta = el('div', 'meta');
+      [a.version && 'সংস্করণ ' + a.version, a.apkSize && 'সাইজ ' + a.apkSize, a.updated && 'আপডেট ' + a.updated, 'Android']
+        .filter(Boolean).forEach((x) => meta.appendChild(el('span', 'chip', x)));
+      box.appendChild(meta);
+
+      const dl = el('a', 'dl');
+      if (a.apkUrl) {
+        dl.href = a.apkUrl + (a.apkUrl.includes('?') ? '&' : '?') + 'download=1';
+        dl.setAttribute('download', '');
+        dl.textContent = '⬇ অ্যাপ ডাউনলোড করুন';
+      } else {
+        dl.classList.add('disabled');
+        dl.textContent = 'শীঘ্রই আসছে...';
+      }
+      box.appendChild(dl);
+
+      if (a.description) {
+        const c = el('div', 'card');
+        c.appendChild(el('h2', null, 'অ্যাপ সম্পর্কে'));
+        c.appendChild(el('p', null, a.description));
+        box.appendChild(c);
+      }
+      if (a.features && a.features.length) {
+        const c = el('div', 'card');
+        c.appendChild(el('h2', null, 'বৈশিষ্ট্য'));
+        const ul = el('ul', 'feat');
+        a.features.forEach((f) => ul.appendChild(el('li', null, f)));
+        c.appendChild(ul);
+        box.appendChild(c);
+      }
+      const links = [['Telegram', a.telegram], ['Facebook', a.facebook], ['Website', a.website]].filter((x) => x[1]);
+      if (links.length) {
+        const c = el('div', 'card');
+        c.appendChild(el('h2', null, 'যোগাযোগ'));
+        const d = el('div', 'links');
+        links.forEach(([n, u]) => {
+          const x = el('a', null, n); x.href = u; x.target = '_blank'; x.rel = 'noopener'; d.appendChild(x);
+        });
+        c.appendChild(d);
+        box.appendChild(c);
+      }
+      return box;
+    }
+
+    (async function () {
+      let apps = [];
+      try { apps = normalize(await (await fetch('/api/config')).json()); } catch (e) {}
+      const root = $('apps');
+      if (!apps.length) {
+        root.appendChild(el('div', 'empty-all', 'এখনো কোনো অ্যাপ পাবলিশ করা হয়নি।'));
+      } else {
+        apps.forEach((a, i) => {
+          if (i > 0) root.appendChild(el('div', 'sep'));
+          root.appendChild(renderApp(a));
+        });
+        document.title = apps.length === 1 ? (apps[0].name || 'অ্যাপ') + ' - ডাউনলোড' : 'অ্যাপ ডাউনলোড';
+      }
+      $('footer').textContent = '© ' + new Date().getFullYear() + ' সর্বস্বত্ব সংরক্ষিত।';
+    })();
+  </script>
+</body>
+</html>
