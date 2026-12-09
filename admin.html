@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>অ্যাডমিন প্যানেল</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="wrap" style="max-width:720px">
+    <div class="topbar" style="justify-content:space-between">
+      <h2>⚙️ অ্যাডমিন প্যানেল</h2>
+      <div style="display:flex;gap:8px">
+        <a class="btn ghost" href="/" style="text-decoration:none">সাইট দেখুন</a>
+        <button class="btn ghost" id="logout">লগআউট</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>অ্যাপের নাম</label>
+      <input type="text" id="name" />
+
+      <label>ছোট বর্ণনা (Tagline)</label>
+      <input type="text" id="tagline" />
+
+      <div class="grid2">
+        <div><label>সংস্করণ (Version)</label><input type="text" id="version" placeholder="1.0.0" /></div>
+        <div><label>ফাইল সাইজ (ঐচ্ছিক)</label><input type="text" id="apkSize" placeholder="auto" /></div>
+      </div>
+
+      <label>বিস্তারিত বর্ণনা</label>
+      <textarea id="description"></textarea>
+
+      <label>বৈশিষ্ট্য (প্রতি লাইনে একটি)</label>
+      <textarea id="features"></textarea>
+
+      <div class="grid2">
+        <div><label>Telegram লিংক</label><input type="url" id="telegram" /></div>
+        <div><label>Facebook লিংক</label><input type="url" id="facebook" /></div>
+      </div>
+      <label>Website লিংক</label>
+      <input type="url" id="website" />
+    </div>
+
+    <div class="card">
+      <h2>ফাইল আপলোড</h2>
+
+      <label>অ্যাপ লোগো (ছবি)</label>
+      <input type="file" id="logoFile" accept="image/*" />
+      <div class="cur" id="logoCur"></div>
+
+      <label>ব্যানার (ছবি)</label>
+      <input type="file" id="bannerFile" accept="image/*" />
+      <div class="cur" id="bannerCur"></div>
+
+      <label>APK ফাইল</label>
+      <input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive" />
+      <div class="cur" id="apkCur"></div>
+      <div class="bar" id="bar"><i id="barI"></i></div>
+    </div>
+
+    <button class="btn" id="publish" style="width:100%;padding:16px;font-size:18px">🚀 পাবলিশ করুন</button>
+    <div class="err" id="msg"></div>
+  </div>
+
+  <script type="module">
+    import { upload } from 'https://esm.sh/@vercel/blob/client';
+
+    const $ = (id) => document.getElementById(id);
+    const token = sessionStorage.getItem('adminToken');
+    let cfg = {};
+
+    // লগইন যাচাই
+    const v = token && (await fetch('/api/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).then((r) => r.ok).catch(() => false));
+    if (!v) { sessionStorage.removeItem('adminToken'); location.href = '/'; }
+
+    $('logout').onclick = () => { sessionStorage.removeItem('adminToken'); location.href = '/'; };
+
+    // বর্তমান তথ্য লোড
+    try { cfg = await (await fetch('/api/config')).json(); } catch (e) {}
+    ['name', 'tagline', 'version', 'apkSize', 'description', 'telegram', 'facebook', 'website']
+      .forEach((k) => { if (cfg[k]) $(k).value = cfg[k]; });
+    if (cfg.features) $('features').value = cfg.features.join('\n');
+    if (cfg.logoUrl) $('logoCur').textContent = 'বর্তমান: ' + cfg.logoUrl;
+    if (cfg.bannerUrl) $('bannerCur').textContent = 'বর্তমান: ' + cfg.bannerUrl;
+    if (cfg.apkUrl) $('apkCur').textContent = 'বর্তমান: ' + cfg.apkUrl;
+
+    const fmtSize = (b) => (b / 1048576).toFixed(1) + ' MB';
+    const msg = (t, ok) => { $('msg').textContent = t; $('msg').className = 'err' + (ok ? ' ok' : ''); };
+
+    async function up(file, label, track) {
+      msg(label + ' আপলোড হচ্ছে...', true);
+      if (track) { $('bar').style.display = 'block'; $('barI').style.width = '0'; }
+      const blob = await upload(file.name, file, {
+        access: 'public',
+        handleUploadUrl: '/api/upload',
+        clientPayload: token,
+        multipart: file.size > 20 * 1024 * 1024,
+        onUploadProgress: track ? (p) => ($('barI').style.width = p.percentage + '%') : undefined,
+      });
+      return blob.url;
+    }
+
+    $('publish').onclick = async () => {
+      $('publish').disabled = true;
+      try {
+        const next = {
+          ...cfg,
+          name: $('name').value.trim(),
+          tagline: $('tagline').value.trim(),
+          version: $('version').value.trim(),
+          description: $('description').value.trim(),
+          features: $('features').value.split('\n').map((s) => s.trim()).filter(Boolean),
+          telegram: $('telegram').value.trim(),
+          facebook: $('facebook').value.trim(),
+          website: $('website').value.trim(),
+          apkSize: $('apkSize').value.trim(),
+          updated: new Date().toLocaleDateString('bn-BD'),
+        };
+        const lf = $('logoFile').files[0], bf = $('bannerFile').files[0], af = $('apkFile').files[0];
+        if (lf) next.logoUrl = await up(lf, 'লোগো');
+        if (bf) next.bannerUrl = await up(bf, 'ব্যানার');
+        if (af) {
+          next.apkUrl = await up(af, 'APK', true);
+          if (!next.apkSize) next.apkSize = fmtSize(af.size);
+        }
+        msg('পাবলিশ হচ্ছে...', true);
+        const r = await fetch('/api/save', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, config: next }),
+        });
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || 'সেভ ব্যর্থ');
+        cfg = next;
+        msg('✅ সফলভাবে পাবলিশ হয়েছে! ওয়েবসাইটে দেখুন।', true);
+      } catch (e) {
+        msg('ত্রুটি: ' + e.message);
+      }
+      $('publish').disabled = false;
+    };
+  </script>
+</body>
+</html>
