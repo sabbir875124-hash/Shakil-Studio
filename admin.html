@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>অ্যাডমিন প্যানেল</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .pick { position: relative; display: block; border: 2px dashed var(--line); border-radius: 14px;
+      background: rgba(255,255,255,.04); cursor: pointer; overflow: hidden; color: var(--muted); }
+    .pick:hover { border-color: var(--a); }
+    .pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .pick .ph { display: grid; place-items: center; text-align: center; padding: 22px 10px; font-size: 15px; }
+    .pick img { display: none; width: 100%; height: 100%; object-fit: cover; }
+    .pick.logo { width: 130px; height: 130px; }
+    .pick.logo .ph { height: 100%; padding: 8px; }
+    .pick.banner { width: 100%; aspect-ratio: 16 / 7; }
+    .pick.banner .ph { height: 100%; }
+    .pick.has img { display: block; }
+    .pick.has .ph { display: none; }
+    .pick .chg { display: none; position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.65);
+      color: #fff; padding: 4px 10px; border-radius: 8px; font-size: 12px; pointer-events: none; }
+    .pick.has .chg { display: block; }
+    .apkbox { padding: 16px; display: flex; gap: 12px; align-items: center; color: var(--muted); }
+    .apkbox .ico { font-size: 30px; }
+    .apkbox b { color: var(--text); word-break: break-all; }
+    .pct { display: none; margin-top: 16px; }
+    .pct .top { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 6px; }
+    .pct .top b { font-size: 22px; color: var(--text); }
+    .pct .track { height: 14px; border-radius: 14px; background: rgba(255,255,255,.1); overflow: hidden; }
+    .pct .track i { display: block; height: 100%; width: 0; border-radius: 14px;
+      background: linear-gradient(90deg, var(--a), var(--b)); transition: width .2s; }
+    .editbar { display: none; align-items: center; justify-content: space-between; gap: 10px;
+      background: rgba(25,211,255,.1); border: 1px solid rgba(25,211,255,.4); border-radius: 14px;
+      padding: 12px 16px; margin-bottom: 4px; }
+    .editbar.on { display: flex; }
+    .item { display: flex; gap: 14px; align-items: center; }
+    .item .th { width: 64px; height: 64px; border-radius: 16px; flex: none; overflow: hidden;
+      background: linear-gradient(135deg, var(--a), var(--b)); display: grid; place-items: center; font-size: 28px; }
+    .item .th img { width: 100%; height: 100%; object-fit: cover; }
+    .item .tx { flex: 1; min-width: 0; }
+    .item .tx b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item .tx span { font-size: 13px; color: var(--muted); }
+    .item .act { display: flex; gap: 8px; margin-top: 12px; }
+    .item .act .btn { padding: 8px 16px; font-size: 14px; }
+    .btn.danger { background: linear-gradient(90deg, #ff5c7c, #ff8a5c); }
+    .hide { display: none !important; }
+    .count { color: var(--muted); font-size: 15px; font-weight: 400; }
+  </style>
+</head>
+<body>
+  <div class="wrap" style="max-width:720px">
+    <div class="topbar" style="justify-content:space-between">
+      <h2>⚙️ অ্যাডমিন প্যানেল</h2>
+      <div style="display:flex;gap:8px">
+        <a class="btn ghost" href="/" style="text-decoration:none">সাইট দেখুন</a>
+        <button class="btn ghost" id="repoBtn">📁 All Repojit</button>
+      </div>
+    </div>
+
+    <!-- ফর্ম ভিউ -->
+    <div id="formView">
+      <div class="editbar" id="editbar">
+        <span>✏️ এডিট করছেন: <b id="editName"></b></span>
+        <button class="btn ghost" id="cancelEdit" style="padding:8px 14px">বাতিল</button>
+      </div>
+
+      <div class="card">
+        <label>অ্যাপের নাম *</label>
+        <input type="text" id="name" />
+
+        <label>ছোট বর্ণনা (Tagline)</label>
+        <input type="text" id="tagline" />
+
+        <div class="grid2">
+          <div><label>সংস্করণ (Version)</label><input type="text" id="version" placeholder="1.0.0" /></div>
+          <div><label>ফাইল সাইজ (ঐচ্ছিক)</label><input type="text" id="apkSize" placeholder="auto" /></div>
+        </div>
+
+        <label>বিস্তারিত বর্ণনা</label>
+        <textarea id="description"></textarea>
+
+        <label>বৈশিষ্ট্য (প্রতি লাইনে একটি)</label>
+        <textarea id="features"></textarea>
+
+        <div class="grid2">
+          <div><label>Telegram লিংক</label><input type="url" id="telegram" /></div>
+          <div><label>Facebook লিংক</label><input type="url" id="facebook" /></div>
+        </div>
+        <label>Website লিংক</label>
+        <input type="url" id="website" />
+      </div>
+
+      <div class="card">
+        <h2>ফাইল আপলোড</h2>
+
+        <label>অ্যাপ লোগো (ট্যাপ করে ছবি বাছুন)</label>
+        <label class="pick logo" id="logoBox">
+          <input type="file" id="logoFile" accept="image/*" />
+          <span class="ph">🖼️<br>লোগো বাছুন</span>
+          <img id="logoImg" alt="" />
+          <span class="chg">পরিবর্তন</span>
+        </label>
+
+        <label>ব্যানার (ট্যাপ করে ছবি বাছুন)</label>
+        <label class="pick banner" id="bannerBox">
+          <input type="file" id="bannerFile" accept="image/*" />
+          <span class="ph">🌄<br>ব্যানার বাছুন</span>
+          <img id="bannerImg" alt="" />
+          <span class="chg">পরিবর্তন</span>
+        </label>
+
+        <label>APK ফাইল</label>
+        <label class="pick" id="apkBox">
+          <input type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive" />
+          <span class="ph" id="apkPh">📦<br>APK ফাইল বাছুন</span>
+          <span class="apkbox hide" id="apkInfo"><span class="ico">📦</span><span><b id="apkName"></b><br><span id="apkSz"></span></span></span>
+        </label>
+      </div>
+
+      <button class="btn" id="publish" style="width:100%;padding:16px;font-size:18px">🚀 পাবলিশ করুন</button>
+
+      <div class="pct" id="pct">
+        <div class="top"><span id="pctLabel">আপলোড হচ্ছে...</span><b id="pctNum">0%</b></div>
+        <div class="track"><i id="pctBar"></i></div>
+      </div>
+      <div class="err" id="msg"></div>
+    </div>
+
+    <!-- All Repojit ভিউ -->
+    <div id="repoView" class="hide">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h2>📁 All Repojit <span class="count" id="count"></span></h2>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="newBtn">➕ নতুন অ্যাপ</button>
+          <button class="btn ghost" id="logout">লগআউট</button>
+        </div>
+      </div>
+      <div id="list"></div>
+      <div class="err" id="repoMsg"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { upload } from 'https://esm.sh/@vercel/blob/client';
+
+    const $ = (id) => document.getElementById(id);
+    const token = sessionStorage.getItem('adminToken');
+    let editing = null; // এডিট করা অ্যাপ (অবজেক্ট) অথবা null
+
+    // লগইন যাচাই
+    const v = token && (await fetch('/api/verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).then((r) => r.ok).catch(() => false));
+    if (!v) { sessionStorage.removeItem('adminToken'); location.href = '/'; }
+
+    $('logout').onclick = () => { sessionStorage.removeItem('adminToken'); location.href = '/'; };
+
+    const fmtSize = (b) => (b / 1048576).toFixed(1) + ' MB';
+    const msg = (t, ok) => { $('msg').textContent = t; $('msg').className = 'err' + (ok ? ' ok' : ''); };
+    const rmsg = (t, ok) => { $('repoMsg').textContent = t; $('repoMsg').className = 'err' + (ok ? ' ok' : ''); };
+
+    // ---------- ডাটা ----------
+    function normalize(c) {
+      if (c && Array.isArray(c.apps)) return c.apps;
+      if (c && (c.name || c.apkUrl)) return [{ id: 'app1', ...c }];
+      return [];
+    }
+    async function loadApps() {
+      try { return normalize(await (await fetch('/api/config?t=' + Date.now())).json()); }
+      catch (e) { return []; }
+    }
+    async function saveApps(apps) {
+      const r = await fetch('/api/save', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, config: { apps } }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'সেভ ব্যর্থ');
+    }
+    async function deleteFiles(urls) {
+      urls = urls.filter(Boolean);
+      if (!urls.length) return;
+      try {
+        await fetch('/api/delete', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, urls }),
+        });
+      } catch (e) {}
+    }
+
+    // ---------- প্রিভিউ ----------
+    function showImg(boxId, imgId, src) { $(imgId).src = src; $(boxId).classList.add('has'); }
+    function clearImg(boxId, imgId) { $(imgId).removeAttribute('src'); $(boxId).classList.remove('has'); }
+    function bindPreview(inputId, boxId, imgId) {
+      $(inputId).addEventListener('change', (e) => {
+        const f = e.target.files[0];
+        if (f) showImg(boxId, imgId, URL.createObjectURL(f));
+      });
+    }
+    bindPreview('logoFile', 'logoBox', 'logoImg');
+    bindPreview('bannerFile', 'bannerBox', 'bannerImg');
+
+    function showApk(name, size) {
+      $('apkName').textContent = name;
+      $('apkSz').textContent = size || '';
+      $('apkPh').classList.add('hide');
+      $('apkInfo').classList.remove('hide');
+    }
+    function clearApk() {
+      $('apkPh').classList.remove('hide');
+      $('apkInfo').classList.add('hide');
+    }
+    $('apkFile').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (f) showApk(f.name, fmtSize(f.size));
+    });
+
+    // ---------- ফর্ম রিসেট / এডিট ----------
+    const TEXT = ['name', 'tagline', 'version', 'apkSize', 'description', 'telegram', 'facebook', 'website'];
+
+    function resetForm() {
+      editing = null;
+      TEXT.forEach((k) => ($(k).value = ''));
+      $('features').value = '';
+      ['logoFile', 'bannerFile', 'apkFile'].forEach((k) => ($(k).value = ''));
+      clearImg('logoBox', 'logoImg');
+      clearImg('bannerBox', 'bannerImg');
+      clearApk();
+      $('editbar').classList.remove('on');
+      $('publish').textContent = '🚀 পাবলিশ করুন';
+      $('pct').style.display = 'none';
+      msg('');
+    }
+
+    function startEdit(a) {
+      resetForm();
+      editing = a;
+      TEXT.forEach((k) => { if (a[k]) $(k).value = a[k]; });
+      $('features').value = (a.features || []).join('\n');
+      if (a.logoUrl) showImg('logoBox', 'logoImg', a.logoUrl);
+      if (a.bannerUrl) showImg('bannerBox', 'bannerImg', a.bannerUrl);
+      if (a.apkUrl) showApk(decodeURIComponent(a.apkUrl.split('/').pop().split('?')[0]), a.apkSize);
+      $('editName').textContent = a.name || '';
+      $('editbar').classList.add('on');
+      $('publish').textContent = '💾 আপডেট করুন';
+      showView('form');
+    }
+    $('cancelEdit').onclick = () => resetForm();
+
+    // ---------- ভিউ ----------
+    function showView(w) {
+      $('formView').classList.toggle('hide', w !== 'form');
+      $('repoView').classList.toggle('hide', w !== 'repo');
+      window.scrollTo(0, 0);
+    }
+
+    async function renderRepo() {
+      rmsg('');
+      $('list').innerHTML = '<div class="card"><p style="color:var(--muted)">লোড হচ্ছে...</p></div>';
+      const apps = await loadApps();
+      $('count').textContent = '(' + apps.length + 'টি)';
+      $('list').innerHTML = '';
+      if (!apps.length) {
+        $('list').innerHTML = '<div class="card"><p style="color:var(--muted)">এখনো কোনো অ্যাপ পাবলিশ করা হয়নি।</p></div>';
+        return;
+      }
+      apps.forEach((a) => {
+        const card = document.createElement('div');
+        card.className = 'card item-wrap';
+        const row = document.createElement('div'); row.className = 'item';
+        const th = document.createElement('div'); th.className = 'th';
+        if (a.logoUrl) { const i = document.createElement('img'); i.src = a.logoUrl; th.appendChild(i); } else th.textContent = '📱';
+        const tx = document.createElement('div'); tx.className = 'tx';
+        const b = document.createElement('b'); b.textContent = a.name || '(নামহীন)';
+        const s = document.createElement('span');
+        s.textContent = [a.version && 'v' + a.version, a.apkSize, a.updated].filter(Boolean).join(' • ') || '—';
+        tx.append(b, s);
+        row.append(th, tx);
+        const act = document.createElement('div'); act.className = 'act';
+        const e = document.createElement('button'); e.className = 'btn'; e.textContent = '✏️ এডিট';
+        e.onclick = () => startEdit(a);
+        const d = document.createElement('button'); d.className = 'btn danger'; d.textContent = '🗑️ ডিলিট';
+        d.onclick = async () => {
+          if (!confirm('"' + (a.name || 'এই অ্যাপ') + '" ডিলিট করবেন? ফাইলসহ মুছে যাবে।')) return;
+          d.disabled = true;
+          try {
+            const fresh = await loadApps();
+            await saveApps(fresh.filter((x) => x.id !== a.id));
+            await deleteFiles([a.logoUrl, a.bannerUrl, a.apkUrl]);
+            rmsg('✅ ডিলিট হয়েছে।', true);
+            renderRepo();
+          } catch (err) { rmsg('ত্রুটি: ' + err.message); d.disabled = false; }
+        };
+        act.append(e, d);
+        card.append(row, act);
+        $('list').appendChild(card);
+      });
+    }
+
+    $('repoBtn').onclick = () => { showView('repo'); renderRepo(); };
+    $('newBtn').onclick = () => { resetForm(); showView('form'); };
+
+    // ---------- শতকরা প্রগ্রেস ----------
+    function setPct(p, label) {
+      p = Math.max(0, Math.min(100, Math.round(p)));
+      $('pct').style.display = 'block';
+      $('pctNum').textContent = p + '%';
+      $('pctBar').style.width = p + '%';
+      if (label) $('pctLabel').textContent = label;
+    }
+
+    // ---------- পাবলিশ ----------
+    $('publish').onclick = async () => {
+      const name = $('name').value.trim();
+      if (!name) { msg('অ্যাপের নাম দিন'); return; }
+      $('publish').disabled = true;
+      msg('');
+      try {
+        const lf = $('logoFile').files[0], bf = $('bannerFile').files[0], af = $('apkFile').files[0];
+        const jobs = [
+          lf && { f: lf, label: 'লোগো আপলোড হচ্ছে...', key: 'logoUrl' },
+          bf && { f: bf, label: 'ব্যানার আপলোড হচ্ছে...', key: 'bannerUrl' },
+          af && { f: af, label: 'APK আপলোড হচ্ছে...', key: 'apkUrl' },
+        ].filter(Boolean);
+
+        const total = jobs.reduce((s, j) => s + j.f.size, 0) + 1024 * 50;
+        let done = 0;
+
+        const base = editing ? { ...editing } : { id: Date.now().toString(36), createdAt: Date.now() };
+        const next = {
+          ...base,
+          name,
+          tagline: $('tagline').value.trim(),
+          version: $('version').value.trim(),
+          description: $('description').value.trim(),
+          features: $('features').value.split('\n').map((s) => s.trim()).filter(Boolean),
+          telegram: $('telegram').value.trim(),
+          facebook: $('facebook').value.trim(),
+          website: $('website').value.trim(),
+          apkSize: $('apkSize').value.trim(),
+          updated: new Date().toLocaleDateString('bn-BD'),
+        };
+        const oldFiles = [];
+
+        setPct(0, 'শুরু হচ্ছে...');
+        for (const j of jobs) {
+          const blob = await upload(j.f.name, j.f, {
+            access: 'public',
+            handleUploadUrl: '/api/upload',
+            clientPayload: token,
+            multipart: j.f.size > 20 * 1024 * 1024,
+            onUploadProgress: (p) => setPct(((done + j.f.size * (p.percentage / 100)) / total) * 100, j.label),
+          });
+          done += j.f.size;
+          if (next[j.key]) oldFiles.push(next[j.key]);
+          next[j.key] = blob.url;
+          if (j.key === 'apkUrl' && !$('apkSize').value.trim()) next.apkSize = fmtSize(j.f.size);
+        }
+
+        setPct(98, 'পাবলিশ হচ্ছে...');
+        const apps = await loadApps();
+        const i = apps.findIndex((x) => x.id === next.id);
+        if (i >= 0) apps[i] = next; else apps.unshift(next); // নতুনটা সবার উপরে
+        await saveApps(apps);
+        await deleteFiles(oldFiles);
+
+        setPct(100, 'সম্পন্ন!');
+        const wasEdit = !!editing;
+        resetForm();
+        $('pct').style.display = 'block'; // ১০০% কিছুক্ষণ দেখাতে
+        $('pctNum').textContent = '100%'; $('pctBar').style.width = '100%'; $('pctLabel').textContent = 'সম্পন্ন!';
+        msg(wasEdit ? '✅ আপডেট হয়েছে! All Repojit-এ দেখুন।' : '✅ পাবলিশ হয়েছে! ওয়েবসাইটে দেখুন। ফর্ম খালি করা হয়েছে, চাইলে আরেকটা অ্যাপ দিন।', true);
+      } catch (e) {
+        msg('ত্রুটি: ' + e.message);
+      }
+      $('publish').disabled = false;
+    };
+  </script>
+</body>
+</html>
